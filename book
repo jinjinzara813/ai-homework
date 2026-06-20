@@ -1,0 +1,686 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Subway Book - 블라인드 북 큐레이션</title>
+    <!-- Tailwind CSS & FontAwesome Icons -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        /* 모바일 뷰 최적화를 위한 폰트 및 스크롤바 세팅 */
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@300;400;500;700;900&display=swap');
+        body {
+            font-family: 'Noto Sans KR', sans-serif;
+            -webkit-tap-highlight-color: transparent;
+        }
+        /* 카드 플립 애니메이션 보조 가속 */
+        canvas {
+            image-rendering: -webkit-optimize-contrast;
+            image-rendering: crisp-edges;
+        }
+    </style>
+</head>
+<body class="bg-[#0b0c10] text-white flex items-center justify-center min-h-screen overflow-hidden">
+
+    <!-- 모바일 프레임 디바이스 디자인 -->
+    <div class="relative w-full max-w-md h-[100dvh] md:h-[840px] md:rounded-[40px] md:border-8 md:border-[#1f2833] bg-[#1a1a24] flex flex-col overflow-hidden shadow-2xl">
+        
+        <!-- 상단 헤더 -->
+        <header class="h-16 flex items-center justify-between px-6 border-b border-[#2d2d3d] bg-[#14141d] shrink-0">
+            <div class="flex items-center gap-2">
+                <span class="text-xl">🚇</span>
+                <span class="font-extrabold text-lg tracking-wider bg-clip-text text-transparent bg-gradient-to-r from-[#66fcf1] to-[#45f3ff]">SUBWAY BOOK</span>
+            </div>
+            <!-- 내 보유 티켓 수량 뱃지 -->
+            <div class="bg-[#2d2d3d] px-3 py-1 rounded-full flex items-center gap-1.5 border border-[#66fcf1]/20">
+                <i class="fa-solid fa-ticket text-[#66fcf1] text-xs"></i>
+                <span id="ticketCount" class="text-xs font-bold text-[#66fcf1]">0</span>
+            </div>
+        </header>
+
+        <!-- 메인 콘텐츠 영역 -->
+        <main class="flex-1 relative flex flex-col overflow-hidden">
+            
+            <!-- 탭 1: 스와이프 홈 영역 -->
+            <div id="swipeTab" class="w-full h-full flex flex-col justify-between py-4">
+                <!-- 캔버스 컨테이너 -->
+                <div class="flex-1 relative w-full flex items-center justify-center">
+                    <canvas id="swipeCanvas" class="w-full h-full"></canvas>
+                </div>
+
+                <!-- 하단 보조 인터랙션 버튼 (스와이프가 낯선 유저용 물리 버튼) -->
+                <div class="h-20 flex justify-center items-center gap-6 px-8 shrink-0">
+                    <button id="btnPass" class="w-14 h-14 rounded-full bg-[#14141d] border border-rose-500/30 flex items-center justify-center text-rose-500 hover:bg-rose-500 hover:text-white transition-all duration-300 shadow-lg active:scale-95">
+                        <i class="fa-solid fa-xmark text-xl"></i>
+                    </button>
+                    <button id="btnFlip" class="px-5 h-12 rounded-full bg-gradient-to-r from-[#2d2d3d] to-[#1a1a24] border border-[#66fcf1]/30 flex items-center justify-center gap-2 text-[#66fcf1] font-medium text-sm transition-all duration-300 active:scale-95 shadow-md">
+                        <i class="fa-solid fa-rotate"></i> 뒤집기
+                    </button>
+                    <button id="btnKeep" class="w-14 h-14 rounded-full bg-[#14141d] border border-[#00ffcc]/30 flex items-center justify-center text-[#00ffcc] hover:bg-[#00ffcc] hover:text-[#111] transition-all duration-300 shadow-lg active:scale-95">
+                        <i class="fa-solid fa-heart text-xl"></i>
+                    </button>
+                </div>
+            </div>
+
+            <!-- 탭 2: 내 보관함 영역 (기본 숨김) -->
+            <div id="libraryTab" class="hidden w-full h-full flex flex-col bg-[#111118] p-6 overflow-y-auto">
+                <div class="mb-6">
+                    <h2 class="text-2xl font-black mb-1 text-white">내 지하철 서재</h2>
+                    <p class="text-xs text-gray-400">출퇴근길 내 마음에 들어온 특별한 책 티켓들</p>
+                </div>
+
+                <!-- 보관함 리스트 -->
+                <div id="libraryList" class="flex-grow space-y-4 pb-20">
+                    <!-- 스크립트로 보관된 책 동적 생성 -->
+                </div>
+            </div>
+        </main>
+
+        <!-- 하단 탭바 내비게이션 -->
+        <footer class="h-16 bg-[#14141d] border-t border-[#2d2d3d] flex justify-around items-center shrink-0 z-20">
+            <button id="tabSwipeBtn" class="flex flex-col items-center gap-1 text-[#66fcf1] transition-colors">
+                <i class="fa-solid fa-compass text-lg"></i>
+                <span class="text-[10px] font-bold">문장 여행</span>
+            </button>
+            <button id="tabLibraryBtn" class="flex flex-col items-center gap-1 text-gray-500 hover:text-[#66fcf1] transition-colors relative">
+                <i class="fa-solid fa-bookmark text-lg"></i>
+                <span class="text-[10px] font-bold">내 서재</span>
+                <span id="badgeDot" class="absolute top-0 right-3 w-2 h-2 bg-rose-500 rounded-full hidden"></span>
+            </button>
+        </footer>
+
+        <!-- 커스텀 토스트 알림창 -->
+        <div id="toast" class="absolute bottom-20 left-1/2 -translate-x-1/2 bg-gradient-to-r from-[#1f2833] to-[#14141d] border border-[#66fcf1]/50 px-6 py-3 rounded-full text-sm font-semibold shadow-2xl flex items-center gap-2 opacity-0 pointer-events-none transform translate-y-2 transition-all duration-300 z-50">
+            <span id="toastIcon">📥</span>
+            <span id="toastMessage" class="text-gray-100">보관함에 저장되었습니다.</span>
+        </div>
+    </div>
+
+<script>
+// --- [1] DOM 요소 캐싱 ---
+const canvas = document.getElementById('swipeCanvas');
+const ctx = canvas.getContext('2d');
+const ticketCountEl = document.getElementById('ticketCount');
+const badgeDot = document.getElementById('badgeDot');
+
+const tabSwipeBtn = document.getElementById('tabSwipeBtn');
+const tabLibraryBtn = document.getElementById('tabLibraryBtn');
+const swipeTab = document.getElementById('swipeTab');
+const libraryTab = document.getElementById('libraryTab');
+const libraryList = document.getElementById('libraryList');
+
+const btnPass = document.getElementById('btnPass');
+const btnFlip = document.getElementById('btnFlip');
+const btnKeep = document.getElementById('btnKeep');
+
+const toast = document.getElementById('toast');
+const toastMessage = document.getElementById('toastMessage');
+const toastIcon = document.getElementById('toastIcon');
+
+// --- [2] 도서 데이터베이스 확장 (실제 베스트셀러 및 명문장 큐레이션) ---
+const bookDatabase = [
+    {
+        id: "book-1",
+        quote: "“불행은 언제나\n내가 가진 것보다 없는 것에\n집착할 때 찾아온다.”",
+        title: "마음의 법칙",
+        author: "폴커 키츠 저",
+        rank: "인문 베스트셀러 1위",
+        bg: "linear-gradient(135deg, #2b5876 0%, #4e4376 100%)",
+        bgColorStart: "#2b5876",
+        bgColorEnd: "#4e4376",
+        buyUrl: "https://www.aladin.co.kr",
+        review: "마음의 상처를 들여다보는 심리학 처방전"
+    },
+    {
+        id: "book-2",
+        quote: "“우리는 매일 출근을 하며\n영혼을 조금씩 잘라 판다.\n그 대가가 월급이다.”",
+        title: "출근길의 주문",
+        author: "이하라 저",
+        rank: "에세이 베스트셀러 3위",
+        bg: "linear-gradient(135deg, #11998e 0%, #38ef7d 100%)",
+        bgColorStart: "#11998e",
+        bgColorEnd: "#38ef7d",
+        buyUrl: "https://www.aladin.co.kr",
+        review: "일하는 여성들을 위한 단단한 태도 가이드"
+    },
+    {
+        id: "book-3",
+        quote: "“돈을 다루는 능력은\n기술이 아니라\n자신의 마음을 제어하는 성품이다.”",
+        title: "돈의 심리학",
+        author: "모건 하우절 저",
+        rank: "경제 경영 베스트셀러 2위",
+        bg: "linear-gradient(135deg, #3a7bd5 0%, #3a6073 100%)",
+        bgColorStart: "#3a7bd5",
+        bgColorEnd: "#3a6073",
+        buyUrl: "https://www.aladin.co.kr",
+        review: "부의 비밀을 담은 역사상 가장 유용한 부자학 교과서"
+    },
+    {
+        id: "book-4",
+        quote: "“미움받는 것을 두려워 마라.\n타인의 시선에서 자유로워질 때\n나로서 온전히 서게 된다.”",
+        title: "미움받을 용기",
+        author: "기시미 이치로 저",
+        rank: "스테디셀러 1위",
+        bg: "linear-gradient(135deg, #f857a6 0%, #ff5858 100%)",
+        bgColorStart: "#f857a6",
+        bgColorEnd: "#ff5858",
+        buyUrl: "https://www.aladin.co.kr",
+        review: "자유롭고 행복한 삶을 위한 아들러 심리학의 지혜"
+    },
+    {
+        id: "book-5",
+        quote: "“완벽한 때란 없다.\n기다리기만 하는 자에겐\n그 어떤 변화도 찾아오지 않는다.”",
+        title: "원씽 (The One Thing)",
+        author: "게리 켈러 저",
+        rank: "자기계발 베스트셀러 5위",
+        bg: "linear-gradient(135deg, #8a2387 0%, #e94057 100%, #f27121 100%)",
+        bgColorStart: "#8a2387",
+        bgColorEnd: "#e94057",
+        buyUrl: "https://www.aladin.co.kr",
+        review: "단 하나에 몰입하여 이뤄내는 폭발적인 성과 창출법"
+    },
+    {
+        id: "book-6",
+        quote: "“과거는 돌이킬 수 없고\n미래는 환상에 불과하다.\n지금 여기의 내 호흡을 느껴라.”",
+        title: "지금 이 순간을 살아라",
+        author: "에크하르트 톨레 저",
+        rank: "명상 부문 베스트셀러 1위",
+        bg: "linear-gradient(135deg, #1f4037 0%, #99f2c8 100%)",
+        bgColorStart: "#1f4037",
+        bgColorEnd: "#99f2c8",
+        buyUrl: "https://www.aladin.co.kr",
+        review: "마음의 감옥에서 벗어나 현재의 삶을 자각하는 법"
+    }
+];
+
+// --- [3] 앱 상태 관리 ---
+let currentIndex = 0;
+let savedBooks = [];
+let width = 0, height = 0;
+
+let card = {
+    x: 0,
+    y: 0,
+    rotation: 0,
+    isFlipped: false,
+    flipProgress: 0, 
+    targetFlip: 0,
+    isDragging: false,
+    startX: 0,
+    startY: 0,
+    opacity: 1,
+    scale: 1,
+    vX: 0, // 던지기 속도 X
+    vY: 0, // 던지기 속도 Y
+    isFlying: false // 밖으로 날아가는 중인지 여부
+};
+
+// --- [4] 초기 캔버스 사이즈 조정 ---
+function resize() {
+    const parent = canvas.parentElement;
+    width = parent.clientWidth;
+    height = parent.clientHeight;
+    
+    // 고해상도 레티나 디스플레이 대응
+    const dpr = window.devicePixelRatio || 1;
+    canvas.width = width * dpr;
+    canvas.height = height * dpr;
+    ctx.scale(dpr, dpr);
+    
+    if (!card.isFlying) {
+        resetCard();
+    }
+}
+
+function resetCard() {
+    card.x = width / 2;
+    card.y = height / 2;
+    card.rotation = 0;
+    card.isFlipped = false;
+    card.flipProgress = 0;
+    card.targetFlip = 0;
+    card.opacity = 1;
+    card.scale = 1;
+    card.vX = 0;
+    card.vY = 0;
+    card.isFlying = false;
+    card.isDragging = false;
+}
+
+// --- [5] 텍스트 줄바꿈 유틸함수 ---
+function drawMultiLineText(text, x, y, lineHeight) {
+    const lines = text.split('\n');
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    
+    // 문장 전체 높이를 고려해 세로 중앙 정렬 보정
+    const totalHeight = (lines.length - 1) * lineHeight;
+    const startY = y - (totalHeight / 2);
+
+    lines.forEach((line, i) => {
+        ctx.fillText(line, x, startY + (i * lineHeight));
+    });
+}
+
+// --- [6] 애니메이션 루프 (초당 60프레임 드로잉) ---
+function draw() {
+    ctx.clearRect(0, 0, width, height);
+    
+    // 카드가 바닥났을 때 처리
+    if (currentIndex >= bookDatabase.length) {
+        drawEmptyState();
+        requestAnimationFrame(draw);
+        return;
+    }
+
+    const currentBook = bookDatabase[currentIndex];
+    
+    // 1. 날아가기 물리 법칙 적용 (Fly-away animation)
+    if (card.isFlying) {
+        card.x += card.vX;
+        card.y += card.vY;
+        card.rotation += card.vX * 0.01;
+        card.opacity -= 0.05;
+        
+        if (card.opacity <= 0) {
+            // 날아가기가 완전히 끝나면 다음 카드로 이동
+            currentIndex++;
+            resetCard();
+        }
+    }
+
+    // 2. 뒤집기(Flip) 보간 처리
+    card.flipProgress += (card.targetFlip - card.flipProgress) * 0.15;
+    if (card.flipProgress > 90 && !card.isFlipped) {
+        card.isFlipped = true;
+    } else if (card.flipProgress <= 90 && card.isFlipped) {
+        card.isFlipped = false;
+    }
+
+    ctx.save();
+    ctx.globalAlpha = Math.max(0, card.opacity);
+    ctx.translate(card.x, card.y);
+    ctx.rotate(card.rotation);
+    
+    // 카드 축소/확대 스케일 적용 (드래그 시 살짝 작아졌다가 펴짐)
+    let currentScale = card.scale;
+    if (card.isDragging) {
+        currentScale += (0.96 - currentScale) * 0.2;
+    } else {
+        currentScale += (1.0 - currentScale) * 0.2;
+    }
+    ctx.scale(currentScale, currentScale);
+
+    // 3D 플립 스케일 적용
+    let scaleX = Math.abs(Math.cos(card.flipProgress * Math.PI / 180));
+    ctx.scale(scaleX, 1);
+
+    // 카드 규격 정의
+    const cardW = Math.min(width * 0.85, 340);
+    const cardH = Math.min(height * 0.72, 460);
+
+    // 3. 카드 베이스 형태 그리기
+    ctx.shadowColor = 'rgba(0, 0, 0, 0.5)';
+    ctx.shadowBlur = 20;
+    ctx.shadowOffsetY = 12;
+
+    // 그라데이션 카드 드로잉
+    let grad = ctx.createLinearGradient(-cardW/2, -cardH/2, cardW/2, cardH/2);
+    if (!card.isFlipped) {
+        grad.addColorStop(0, currentBook.bgColorStart);
+        grad.addColorStop(1, currentBook.bgColorEnd);
+    } else {
+        grad.addColorStop(0, '#111115'); // 뒷면은 고급스러운 오프 블랙 테마
+        grad.addColorStop(1, '#1e1e2d');
+    }
+    ctx.fillStyle = grad;
+
+    ctx.beginPath();
+    ctx.roundRect(-cardW / 2, -cardH / 2, cardW, cardH, 24);
+    ctx.fill();
+    ctx.shadowColor = 'transparent'; // 그림자 리셋
+
+    // 카드 테두리 은은한 오버레이
+    ctx.strokeStyle = card.isFlipped ? 'rgba(102, 252, 241, 0.2)' : 'rgba(255, 255, 255, 0.15)';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+
+    // 4. 카드 컨텐츠 드로잉
+    if (!card.isFlipped) {
+        // --- [앞면] 감성 블라인드 카드 ---
+        // 큰 따옴표 데코레이션
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.12)';
+        ctx.font = '900 120px sans-serif';
+        ctx.fillText('“', 0, -cardH/2 + 100);
+
+        // 명문장
+        ctx.fillStyle = '#ffffff';
+        ctx.font = '500 20px "Noto Sans KR", sans-serif';
+        drawMultiLineText(currentBook.quote, 0, -10, 36);
+
+        // 하단 팁 가이드
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.45)';
+        ctx.font = '300 12px "Noto Sans KR", sans-serif';
+        ctx.fillText('오른쪽 스와이프나 ❤️ 버튼으로 저장', 0, cardH/2 - 40);
+
+    } else {
+        // --- [뒷면] 도서 상세 정보 오픈 ---
+        ctx.scale(-1, 1); // 3D 회전으로 거울 반전된 글씨 정상화
+
+        // 장르/랭킹 정보 뱃지
+        ctx.fillStyle = '#66fcf1';
+        ctx.font = 'bold 12px "Noto Sans KR", sans-serif';
+        ctx.fillText(currentBook.rank, 0, -cardH/2 + 60);
+
+        // 책 제목
+        ctx.fillStyle = '#ffffff';
+        ctx.font = 'bold 24px "Noto Sans KR", sans-serif';
+        drawMultiLineText(`《 ${currentBook.title} 》`, 0, -30, 34);
+
+        // 작가 이름
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.55)';
+        ctx.font = '400 14px "Noto Sans KR", sans-serif';
+        ctx.fillText(currentBook.author, 0, 25);
+
+        // 한 줄 소개
+        ctx.fillStyle = 'rgba(255,255,255,0.7)';
+        ctx.font = '300 13px "Noto Sans KR", sans-serif';
+        drawMultiLineText(currentBook.review, 0, 75, 20);
+
+        // 스탬프 아트웍
+        ctx.save();
+        ctx.translate(0, 150);
+        ctx.rotate(-0.05);
+        ctx.strokeStyle = '#66fcf1';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.roundRect(-70, -18, 140, 36, 6);
+        ctx.stroke();
+        
+        ctx.fillStyle = '#66fcf1';
+        ctx.font = 'bold 11px "Noto Sans KR", sans-serif';
+        ctx.fillText('🎫 보관함 매칭 완료', 0, 0);
+        ctx.restore();
+
+        // 팁
+        ctx.fillStyle = 'rgba(255,255,255,0.3)';
+        ctx.font = '300 12px "Noto Sans KR", sans-serif';
+        ctx.fillText('화면을 터치해 다음 카드로 가기', 0, cardH/2 - 40);
+    }
+
+    ctx.restore();
+
+    // 5. 드래그 중 직관적인 피드백 텍스트 오버레이
+    if (card.isDragging && !card.isFlying) {
+        ctx.save();
+        ctx.font = 'bold 32px "Noto Sans KR", sans-serif';
+        ctx.textAlign = 'center';
+        
+        const dragDistance = card.x - width / 2;
+        if (dragDistance > 40) {
+            ctx.fillStyle = `rgba(102, 252, 241, ${Math.min(0.9, (dragDistance - 40) / 100)})`;
+            ctx.fillText('KEEP ❤️', width / 2, 80);
+        } else if (dragDistance < -40) {
+            ctx.fillStyle = `rgba(244, 63, 94, ${Math.min(0.9, (-dragDistance - 40) / 100)})`;
+            ctx.fillText('PASS ✕', width / 2, 80);
+        }
+        ctx.restore();
+    }
+
+    requestAnimationFrame(draw);
+}
+
+// 종료 화면 그리기
+function drawEmptyState() {
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    
+    // 귀여운 이모티콘
+    ctx.font = '48px sans-serif';
+    ctx.fillText('🎫', width / 2, height / 2 - 80);
+
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'bold 18px "Noto Sans KR", sans-serif';
+    ctx.fillText('오늘의 지하철 노선을 완주했습니다!', width / 2, height / 2 - 10);
+    
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.45)';
+    ctx.font = '300 13px "Noto Sans KR", sans-serif';
+    ctx.fillText('수집된 보관함 카드를 확인해 보세요.', width / 2, height / 2 + 25);
+
+    // 다시 시작하기 버튼 UI
+    ctx.fillStyle = '#66fcf1';
+    ctx.font = 'bold 14px "Noto Sans KR", sans-serif';
+    ctx.fillText('🔄 처음부터 다시 수집하기', width / 2, height / 2 + 80);
+}
+
+// --- [7] 터치 & 제스처 이벤트 제어 ---
+function getEventXY(e) {
+    if (e.touches && e.touches.length > 0) {
+        return { 
+            x: e.touches[0].clientX - canvas.getBoundingClientRect().left, 
+            y: e.touches[0].clientY - canvas.getBoundingClientRect().top 
+        };
+    }
+    return { 
+        x: e.clientX - canvas.getBoundingClientRect().left, 
+        y: e.clientY - canvas.getBoundingClientRect().top 
+    };
+}
+
+function startDrag(e) {
+    if (currentIndex >= bookDatabase.length) {
+        // 빈 화면 클릭 시 처음으로 리셋
+        const pos = getEventXY(e);
+        if (pos.y > height / 2 + 50 && pos.y < height / 2 + 110) {
+            currentIndex = 0;
+            savedBooks = [];
+            updateLibraryUI();
+            resetCard();
+            showToast('🔄 문장 카드가 새로 충전되었습니다.', '📚');
+        }
+        return;
+    }
+    
+    // 만약 이미 뒤집힌 상태라면 클릭 시 다음으로 패스
+    if (card.isFlipped) {
+        currentIndex++;
+        resetCard();
+        return;
+    }
+
+    const pos = getEventXY(e);
+    card.isDragging = true;
+    card.startX = pos.x - card.x;
+    card.startY = pos.y - card.y;
+}
+
+function drag(e) {
+    if (!card.isDragging || card.isFlying) return;
+    const pos = getEventXY(e);
+    
+    card.x = pos.x - card.startX;
+    card.y = pos.y - card.startY;
+
+    // 중심에서 얼마나 움직였는가에 따라 자연스러운 스핀 rotation 추가
+    const deltaX = card.x - width / 2;
+    card.rotation = (deltaX / width) * 0.45;
+}
+
+function endDrag() {
+    if (!card.isDragging || card.isFlying) return;
+    card.isDragging = false;
+
+    const threshold = width * 0.22;
+    const deltaX = card.x - width / 2;
+
+    if (deltaX > threshold) {
+        // 1. KEEP 방향 스와이프
+        keepAnimation();
+    } else if (deltaX < -threshold) {
+        // 2. PASS 방향 스와이프
+        passAnimation();
+    } else {
+        // 원위치 리턴 스프링백 효과
+        card.x = width / 2;
+        card.y = height / 2;
+        card.rotation = 0;
+    }
+}
+
+// --- [8] 물리 연출 애니메이션 유틸리티 ---
+function keepAnimation() {
+    card.isFlying = true;
+    card.vX = 18;
+    card.vY = (card.y - height / 2) * 0.1;
+    card.targetFlip = 180; // 날아가는 중에 카드 뒷면 노출
+
+    // 보관함에 책 추가
+    const targetBook = bookDatabase[currentIndex];
+    if (!savedBooks.some(b => b.id === targetBook.id)) {
+        savedBooks.push(targetBook);
+        updateLibraryUI();
+        showToast(`《${targetBook.title}》을 서재에 담았습니다.`, '📥');
+    }
+}
+
+function passAnimation() {
+    card.isFlying = true;
+    card.vX = -18;
+    card.vY = (card.y - height / 2) * 0.1;
+}
+
+// --- [9] 커스텀 토스트 알림창 ---
+function showToast(message, icon = '💡') {
+    toastIcon.textContent = icon;
+    toastMessage.textContent = message;
+    toast.style.opacity = '1';
+    toast.style.transform = 'translate(-50%, 0px)';
+    
+    // 햅틱 진동 효과 (모바일 장치에서만)
+    if (navigator.vibrate) {
+        navigator.vibrate(50);
+    }
+
+    setTimeout(() => {
+        toast.style.opacity = '0';
+        toast.style.transform = 'translate(-50%, 8px)';
+    }, 2000);
+}
+
+// --- [10] 서재 UI 상태 동기화 ---
+function updateLibraryUI() {
+    ticketCountEl.textContent = savedBooks.length;
+    
+    if (savedBooks.length > 0) {
+        badgeDot.classList.remove('hidden');
+    } else {
+        badgeDot.classList.add('hidden');
+    }
+
+    // 보관함 리스트 빌드
+    if (savedBooks.length === 0) {
+        libraryList.innerHTML = `
+            <div class="h-64 flex flex-col justify-center items-center text-center opacity-60">
+                <i class="fa-solid fa-ticket-simple text-4xl mb-3 text-gray-500"></i>
+                <p class="text-sm font-medium">아직 수집된 티켓이 없습니다.</p>
+                <p class="text-xs text-gray-500 mt-1">출퇴근길에 감성 카드를 스와이프해 보세요!</p>
+            </div>
+        `;
+        return;
+    }
+
+    libraryList.innerHTML = savedBooks.map((book, idx) => `
+        <div class="bg-[#1e1e2d] border border-[#2d2d3d] p-4 rounded-2xl flex gap-4 relative overflow-hidden group hover:border-[#66fcf1]/50 transition-all duration-300">
+            <!-- 감성 그라데이션 사이드 테두리 -->
+            <div class="absolute left-0 top-0 bottom-0 w-1.5" style="background: ${book.bg}"></div>
+            
+            <div class="flex-grow pl-1">
+                <span class="text-[10px] uppercase tracking-wider text-[#66fcf1] font-bold">${book.rank}</span>
+                <h3 class="text-base font-bold text-white mt-1">《 ${book.title} 》</h3>
+                <p class="text-xs text-gray-400 mb-2">${book.author}</p>
+                <p class="text-[11px] text-gray-400 italic bg-[#151522] p-2 rounded-lg border border-white/5 line-clamp-2">"${book.quote.replace(/\n/g, ' ')}"</p>
+                
+                <!-- 하단 액션 버튼들 -->
+                <div class="flex gap-2 mt-3">
+                    <a href="${book.buyUrl}" target="_blank" class="px-3 py-1 bg-[#66fcf1] text-[#111] rounded-full text-[10px] font-bold flex items-center gap-1 hover:brightness-110 transition-all">
+                        <i class="fa-solid fa-cart-shopping"></i> 바로 구매
+                    </a>
+                    <button onclick="removeBook('${book.id}')" class="px-3 py-1 bg-[#2a2a3a] text-rose-400 hover:text-rose-300 rounded-full text-[10px] font-bold flex items-center gap-1 transition-all">
+                        <i class="fa-solid fa-trash-can"></i> 삭제
+                    </button>
+                </div>
+            </div>
+        </div>
+    `).join('');
+}
+
+// 서재에서 특정 도서 삭제
+window.removeBook = function(bookId) {
+    savedBooks = savedBooks.filter(book => book.id !== bookId);
+    updateLibraryUI();
+    showToast('보관함에서 티켓이 취소되었습니다.', '🗑️');
+};
+
+// --- [11] 내비게이션 및 인터랙션 컨트롤 버인딩 ---
+
+// 물리 PASS / KEEP 버튼
+btnPass.addEventListener('click', () => {
+    if (currentIndex >= bookDatabase.length || card.isFlying) return;
+    passAnimation();
+});
+
+btnKeep.addEventListener('click', () => {
+    if (currentIndex >= bookDatabase.length || card.isFlying) return;
+    keepAnimation();
+});
+
+// 뒤집기 수동 제어 버튼
+btnFlip.addEventListener('click', () => {
+    if (currentIndex >= bookDatabase.length || card.isFlying) return;
+    card.targetFlip = (card.targetFlip === 0) ? 180 : 0;
+});
+
+// 하단 내비게이션 탭 전환 트리거
+tabSwipeBtn.addEventListener('click', () => {
+    tabSwipeBtn.classList.add('text-[#66fcf1]');
+    tabSwipeBtn.classList.remove('text-gray-500');
+    tabLibraryBtn.classList.add('text-gray-500');
+    tabLibraryBtn.classList.remove('text-[#66fcf1]');
+    
+    swipeTab.classList.remove('hidden');
+    libraryTab.classList.add('hidden');
+    
+    // 스와이프 복귀 시 즉각 리사이징
+    resize();
+});
+
+tabLibraryBtn.addEventListener('click', () => {
+    tabLibraryBtn.classList.add('text-[#66fcf1]');
+    tabLibraryBtn.classList.remove('text-gray-500');
+    tabSwipeBtn.classList.add('text-gray-500');
+    tabSwipeBtn.classList.remove('text-[#66fcf1]');
+    
+    swipeTab.classList.add('hidden');
+    libraryTab.classList.remove('hidden');
+    badgeDot.classList.add('hidden'); // 서재 확인 시 알림용 닷 제거
+});
+
+// --- [12] 브라우저 기본 제스처 차단 및 캔버스 등록 ---
+canvas.addEventListener('mousedown', startDrag);
+canvas.addEventListener('mousemove', drag);
+window.addEventListener('mouseup', endDrag);
+
+canvas.addEventListener('touchstart', startDrag, { passive: true });
+canvas.addEventListener('touchmove', drag, { passive: true });
+window.addEventListener('touchend', endDrag);
+
+window.addEventListener('resize', resize);
+
+// 앱 시작 시 구동
+resize();
+updateLibraryUI();
+draw();
+</script>
+</body>
+</html>
